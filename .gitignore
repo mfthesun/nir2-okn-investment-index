@@ -1,0 +1,16 @@
+# исходная необезличенная выгрузка и любые образы документов
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/dataset.xlsx
+
+# результаты пересчитываются скриптами
+results/*.csv
+results/*.json
+!results/.gitkeep
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.DS_Store

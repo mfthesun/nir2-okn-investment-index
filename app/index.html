@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ОКН.Индекс — практика 3</title>
+    <link rel="stylesheet" href="/vendor/leaflet.css" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
@@ -162,12 +163,29 @@
                 <option value="delta">Изменение</option>
               </select>
             </div>
-            <div id="map"></div>
+            <div class="toolbar">
+              <label
+                >Подложка<select id="basemap">
+                  <option value="esri">Esri · топографическая (онлайн)</option>
+                  <option value="offline">Без подложки · офлайн</option>
+                </select></label
+              >
+              <button id="fitMap">Показать все объекты</button>
+            </div>
+            <p id="mapStatus" class="hint" role="status"></p>
+            <div id="map">
+              <div
+                id="mapCanvas"
+                aria-label="Интерактивная карта объектов"
+              ></div>
+              <div id="mapLegend" class="map-legend"></div>
+            </div>
             <p class="hint">
-              Схематическая карта без подложки. Координаты из сохраненной
-              реестровой выгрузки; сопоставлены по ЕГРОКН и проверены на
-              допустимый диапазон. Геодезическая точность не подтверждена.
-              Источник: data/raw/dataset.xlsx, срез НИР2.
+              Подложка Esri требует интернета; без нее точки и расчеты доступны
+              офлайн. Координаты из сохраненной реестровой выгрузки;
+              сопоставлены по ЕГРОКН и проверены на допустимый диапазон.
+              Геодезическая точность не подтверждена. Источник:
+              data/raw/dataset.xlsx, срез НИР2.
             </p>
           </section>
           <section class="panel" id="comparisonSection">
@@ -226,6 +244,8 @@
         данные и результаты — CC BY 4.0.
       </footer>
     </main>
+    <script src="/vendor/leaflet.js"></script>
+    <script src="/map.js"></script>
     <script src="/app.js"></script>
   </body>
 </html>

@@ -63,12 +63,22 @@ class Handler(BaseHTTPRequestHandler):
                     if p.is_file()
                 ]
             )
-        files = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css"}
+        files = {
+            "/": "index.html",
+            "/app.js": "app.js",
+            "/map.js": "map.js",
+            "/style.css": "style.css",
+            "/vendor/leaflet.js": "vendor/leaflet.js",
+            "/vendor/leaflet.css": "vendor/leaflet.css",
+        }
         if route in files:
             kind = {
                 "/": "text/html",
                 "/app.js": "text/javascript",
                 "/style.css": "text/css",
+                "/map.js": "text/javascript",
+                "/vendor/leaflet.js": "text/javascript",
+                "/vendor/leaflet.css": "text/css",
             }[route]
             return self.send(
                 (ROOT / "app" / files[route]).read_bytes(),

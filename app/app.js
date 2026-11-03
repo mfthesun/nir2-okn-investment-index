@@ -201,58 +201,6 @@ function drawCard() {
   $("card").innerHTML = html;
   $("manualResult").textContent = "";
 }
-function drawMap() {
-  const mode = $("mapMode").value;
-  const pts = catalog.coordinates.points;
-  const x = (lon) => 140 + ((lon - 30.2) * 111320 * 0.5) / 95.4,
-    y = (lat) => 325 - ((lat - 59.9) * 111320) / 95.4;
-  let shapes = "";
-  for (const o of catalog.objects) {
-    const p = pts[o.kgiop_id];
-    if (!p) continue;
-    const r = current.rows.find((r) => r.id === o.kgiop_id);
-    const v = r
-      ? mode === "base"
-        ? r.baseline_iip
-        : mode === "delta"
-          ? r.delta
-          : r.iip
-      : null;
-    const color =
-      v === null
-        ? "#a7aca4"
-        : mode === "delta"
-          ? v < 0
-            ? "#af6442"
-            : v > 0
-              ? "#235b4b"
-              : "#6c7970"
-          : "#235b4b";
-    shapes += `<g tabindex="0" role="button" aria-label="Объект ${o.kgiop_id}" data-id="${o.kgiop_id}" style="cursor:pointer"><circle cx="${x(p.lon)}" cy="${y(p.lat)}" r="9" fill="${color}"/><text x="${x(p.lon) + 13}" y="${y(p.lat) + (o.kgiop_id === "490" ? 22 : -12)}" font-size="12">${o.kgiop_id} · ${fmt(v)}</text></g>`;
-  }
-  $("map").innerHTML =
-    `<svg viewBox="0 0 480 390" role="img" aria-label="Схематическая карта пилотных объектов"><path d="M75 25V340H455" fill="none" stroke="#bcc8b9"/><text x="15" y="50" font-size="11">60,14°N</text><text x="15" y="325" font-size="11">59,90°N</text><text x="90" y="363" font-size="11">30,20°E</text><text x="255" y="363" font-size="11">30,38°E</text><path d="M435 85V40l-5 9m5-9 5 9" stroke="#203b36" fill="none"/><text x="429" y="28">С</text><path d="M100 380h26.2" stroke="#203b36" stroke-width="3"/><text x="140" y="383" font-size="11">≈ 2,5 км при 60°N</text>${shapes}</svg><div class="map-legend">Метка: номер КГИОП · ${mode === "delta" ? "изменение ИИП; зеленый — рост, терракотовый — снижение" : mode === "base" ? "базовый ИИП" : "ИИП сценария"}. Серый — исключен. Без координат: ${
-      catalog.objects
-        .filter((o) => !pts[o.kgiop_id])
-        .map((o) => o.kgiop_id)
-        .join(", ") || "нет"
-    }.</div>`;
-  $("map")
-    .querySelectorAll("[data-id]")
-    .forEach((g) => {
-      const choose = () => {
-        $("object").value = g.dataset.id;
-        drawCard();
-      };
-      g.onclick = choose;
-      g.onkeydown = (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          choose();
-        }
-      };
-    });
-}
 function drawSaved() {
   const runs = saved.filter((s) => s.rows);
   $("saved").innerHTML = runs

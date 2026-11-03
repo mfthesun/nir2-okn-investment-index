@@ -14,3 +14,8 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 .DS_Store
+
+# локальные запуски и видеочерновики
+results/runs/
+demo-recordings/
+results/browser-check/

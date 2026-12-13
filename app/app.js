@@ -1,4 +1,9 @@
 "use strict";
+/**
+ * Finds an HTML element by its ID.
+ * @param {string} id - The ID of the element to find.
+ * @returns {HTMLElement|null} The matching element, or null if no element with the specified ID exists.
+ */
 const $ = (id) => document.getElementById(id),
   esc = (s) =>
     String(s ?? "").replace(
@@ -12,6 +17,12 @@ const $ = (id) => document.getElementById(id),
           "'": "&#39;",
         })[c],
     );
+/**
+ * Форматирует число для отображения.
+ * @param {*} n — число или значение, приводимое к числу; `null`/`undefined` заменяются на "—".
+ * @param {number} [d=4] — количество знаков после запятой.
+ * @returns {string} отформатированное строковое представление в локали "ru-RU".
+ */
 const fmt = (n, d = 4) =>
   n == null
     ? "—"
@@ -35,6 +46,15 @@ const colors = [
   "#774959",
   "#4b7882",
 ];
+/**
+ * Sends an HTTP request to the specified path and returns the parsed JSON response.
+ * Uses POST with a JSON-serialized body when `data` is provided, otherwise performs a GET request.
+ *
+ * @param {string} path - The URL or path of the API endpoint to request.
+ * @param {*} [data] - Optional payload to serialize as JSON in a POST request body.
+ * @returns {Promise<*>} A promise that resolves to the parsed JSON response data.
+ * @throws {Error} If the HTTP response is not OK, using the response error message or status text.
+ */
 async function api(path, data) {
   const r = await fetch(
     path,
@@ -50,6 +70,15 @@ async function api(path, data) {
   if (!r.ok) throw Error(x.error || r.statusText);
   return x;
 }
+/**
+ * Executes an asynchronous action while disabling all buttons on the page.
+ * Hides the error element before running the action. If the action throws,
+ * displays the error message, scrolls the error element into view, and
+ * always re-enables all buttons afterward.
+ *
+ * @param {function(): Promise<void>} fn - The asynchronous function to execute.
+ * @returns {Promise<void>} A promise that resolves once the action finishes and all buttons are re-enabled.
+ */
 async function action(fn) {
   $("error").hidden = true;
   document.querySelectorAll("button").forEach((b) => (b.disabled = true));
@@ -63,6 +92,12 @@ async function action(fn) {
     document.querySelectorAll("button").forEach((b) => (b.disabled = false));
   }
 }
+/**
+ * Collects optimization settings from the form inputs. Numeric fields are
+ * converted to numbers, criterion weights are keyed by group ID, and empty
+ * budget and maximum area inputs are returned as `null`.
+ * @returns {{mode: string, cost: number, revenue_factor: number, weights: Record<string, number>, max_capex_million: number|null, min_area: number, max_area: number|null}} The collected optimization parameters.
+ */
 function parameters() {
   return {
     mode: $("mode").value,
@@ -77,6 +112,19 @@ function parameters() {
     max_area: $("maxArea").value === "" ? null : Number($("maxArea").value),
   };
 }
+/**
+ * Populates the form fields from the given parameter object.
+ * Sets mode, cost, revenue factor, budget, and area bounds, then applies
+ * all weight values to their corresponding inputs before locking the form.
+ * @param {Object} p - Parameter values to apply.
+ * @param {string} p.mode - Mode to select (written to the "mode" input).
+ * @param {number} p.cost - Cost value (written to the "cost" input).
+ * @param {number} p.revenue_factor - Revenue factor value (written to the "revenue" input).
+ * @param {number} [p.max_capex_million] - Maximum capital expenditure in millions; empty string if omitted (written to the "budget" input).
+ * @param {number} p.min_area - Minimum area value (written to the "minArea" input).
+ * @param {number} [p.max_area] - Maximum area value; empty string if omitted (written to the "maxArea" input).
+ * @param {Object.<string, number>} p.weights - Map of weight keys to values, each written to the input named "w" + key.
+ */
 function setParameters(p) {
   $("mode").value = p.mode;
   $("cost").value = p.cost;
@@ -87,6 +135,17 @@ function setParameters(p) {
   for (const [g, v] of Object.entries(p.weights)) $("w" + g).value = v;
   lock();
 }
+/**
+ * Locks or unlocks input fields based on the current mode and updates the weight sum display.
+ *
+ * Reads the value of the "mode" select element; if it equals "nir2", disables
+ * the cost, revenue, and all criterion weight inputs (one per group in
+ * `catalog.criteria.groups`, with ids "w" + group id), otherwise enables them.
+ * Then recalculates the total of all parameter weights and displays it in the
+ * "weightSum" element, prefixed with "Сумма: " and formatted via `fmt`.
+ *
+ * @returns {void}
+ */
 function lock() {
   const locked = $("mode").value === "nir2";
   [
@@ -98,6 +157,15 @@ function lock() {
     "Сумма: " +
     fmt(Object.values(parameters().weights).reduce((a, b) => a + b, 0));
 }
+/**
+ * Filters `catalog.objects` by the lowercase search query from the `"search"` element
+ * (matching `name`, `address`, or `kgiop_id`) and the category from the `"category"`
+ * element (matching `indicators["5.2"]` when non-empty), then renders the matching
+ * objects as checkboxes in the `"catalog"` element, or a "Нет совпадений" message
+ * if none match. Each checkbox is marked checked when its `kgiop_id` is in `selected`;
+ * changing a checkbox adds or removes that ID in `selected` and sets a status message
+ * in the `"status"` element prompting the user to recalculate.
+ */
 function drawCatalog() {
   const q = $("search").value.toLowerCase(),
     category = $("category").value;
@@ -126,6 +194,15 @@ function drawCatalog() {
         }),
     );
 }
+/**
+ * Runs a check on the selected objects via the API, saves the result, adds it to the comparison set, and updates the UI.
+ * Sets the status message to show the number of objects being checked, awaits the POST /api/run API call
+ * (sending the current parameters, the list of selected object IDs, and the run name), pushes the returned
+ * run result onto the saved list, adds the new run ID to the comparison set, redraws the UI, and finally
+ * updates the status message with the saved run name, the checked/selected counts, and the eligible count.
+ * @param {string} name - The name for the run; falls back to the name input field's value if not provided.
+ * @returns {Promise<void>} Resolves once the run result has been saved, added to the comparison set, and the UI refreshed.
+ */
 async function run(name) {
   $("status").textContent = `Проверяем ${selected.size} выбранных объектов…`;
   current = await api("/api/run", {
@@ -139,6 +216,15 @@ async function run(name) {
   $("status").textContent =
     `Сохранено: ${current.name}. Проверено ${current.checked}/${current.selected.length}; допущено ${current.eligible}.`;
 }
+/**
+ * Renders the current ranking state into the dashboard. Updates the summary metrics
+ * (checked/selected count, eligible count, leaders of the selected sample), the
+ * criterion/scope caption, the ranking table with clickable object-card buttons,
+ * the exclusion list, and the pretty-printed provenance JSON. Then refreshes the
+ * detail card, map, and saved sections via drawCard(), drawMap(), and drawSaved().
+ * Does nothing when no current result is loaded.
+ * @returns {void}
+ */
 function draw() {
   if (!current) return;
   const best = current.rows.filter((r) => r.rank === 1);
@@ -164,6 +250,29 @@ function draw() {
   drawMap();
   drawSaved();
 }
+/**
+ * Renders the selected heritage object's details card into the `card` container.
+ *
+ * Reads the selected object id from the `object` select element and looks it up in
+ * `catalog.objects`; finds the matching ranking row in `current.rows` by `kgiop_id`;
+ * takes coordinates from `catalog.coordinates.points`.
+ *
+ * The card contains:
+ * - the object's name, address, ЕГРОКН id, latest condition document,
+ *   model snapshot age (`indicators["1.3"]`) and coordinates (if set);
+ * - if the object has a ranking row: investment indicators (ИИП, CAPEX, PP with
+ *   payback status) and per-group contributions to the index as bars with scores,
+ *   weights and normalized contributions;
+ * - otherwise: the exclusion reason from `current.excluded`;
+ * - a details block with source characteristics, normalized values per indicator
+ *   (categorical values mapped to band labels) and source references
+ *   (`o.sources`).
+ *
+ * Escapes all user-provided strings via `esc` and formats numbers via `fmt`.
+ * After rendering, clears the `manualResult` element.
+ *
+ * @returns {void}
+ */
 function drawCard() {
   const o = catalog.objects.find((o) => o.kgiop_id === $("object").value);
   const r = current.rows.find((r) => r.id === o.kgiop_id);
@@ -201,6 +310,10 @@ function drawCard() {
   $("card").innerHTML = html;
   $("manualResult").textContent = "";
 }
+/**
+ * Renders saved runs that contain rows in the `saved` container with comparison checkboxes and load buttons.
+ * Checkbox changes update the comparison selection and refresh the comparison view. Loading a run restores its parameters, selection, and name, redraws the catalog and current view, and refreshes the comparison view.
+ */
 function drawSaved() {
   const runs = saved.filter((s) => s.rows);
   $("saved").innerHTML = runs
@@ -233,6 +346,14 @@ function drawSaved() {
     );
   drawComparison();
 }
+/**
+ * Renders a comparison table and bar charts for up to eight selected saved runs.
+ * Filters `saved` to runs that have `rows` and whose `run_id` is in `compare`, taking the first eight.
+ * Updates the `comparison` element with a table of formatted `iip` values for each `catalog.objects`
+ * entry (`kgiop_id`) across the selected runs, and the `comparisonChart` element with per-object
+ * bars colored by `colors` and sized to `r.iip * 100%`, showing an exclusion hint when a run
+ * has no row for an object.
+ */
 function drawComparison() {
   const runs = saved.filter((s) => s.rows && compare.has(s.run_id)).slice(0, 8);
   $("comparison").innerHTML =
@@ -251,6 +372,18 @@ function drawComparison() {
     )
     .join("");
 }
+/**
+ * Downloads the provided content as a file in the browser.
+ *
+ * Creates a Blob with the given MIME type, generates a temporary object URL
+ * for it, and triggers the download through a temporary anchor element whose
+ * `download` attribute is set to the filename. The object URL is revoked
+ * after 1 second via `setTimeout`.
+ * @param {BlobPart} content - The content to include in the downloaded file.
+ * @param {string} type - The MIME type of the file (passed to the Blob constructor).
+ * @param {string} name - The filename for the download (assigned to the anchor's `download` attribute).
+ * @returns {void}
+ */
 function download(content, type, name) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a");

@@ -2,6 +2,13 @@
 let locationMap, objectMarkers, esriLayer, tileTimer;
 const esriCredits =
   "Sources: Esri, HERE, Garmin, Intermap, increment P Corp., GEBCO, USGS, FAO, NPS, NRCAN, GeoBase, IGN, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), © OpenStreetMap contributors, and the GIS User Community";
+/**
+ * Fits the map bounds to all catalog points with finite latitude and longitude,
+ * applying 45px padding and a maximum zoom level of 15.
+ * Does nothing if no points with finite coordinates exist.
+ *
+ * @returns {void}
+ */
 function fitObjects() {
   const points = Object.values(catalog.coordinates.points).filter(
     (p) => Number.isFinite(p.lat) && Number.isFinite(p.lon),
@@ -12,6 +19,29 @@ function fitObjects() {
       { padding: [45, 45], maxZoom: 15 },
     );
 }
+/**
+ * Rebuilds the map basemap according to the current selector value.
+ *
+ * Clears the pending tile timer and removes any previously added Esri layer.
+ * When `#basemap` is `"offline"`, leaves the map without a basemap, shows only
+ * saved coordinates, and updates `#mapStatus`. Otherwise creates and adds a
+ * Leaflet Esri World Topographic tile layer with a maximum zoom and native
+ * zoom of 19, attribution combining the Esri link with `esriCredits`, and a
+ * 12-second fallback timer.
+ *
+ * Tile events from stale layers are ignored. A loaded tile clears the fallback
+ * timer and updates the status to online, or to a partial-availability message
+ * if tile errors have occurred. Tile errors update the status and trigger
+ * offline fallback when three errors occur before any tile has loaded; the
+ * timer also triggers fallback if no tile loads within 12 seconds. Fallback
+ * selects `"offline"`, rebuilds the basemap, and reports that Esri is
+ * unavailable while points and calculations are preserved.
+ *
+ * Relies on outer-scope state: `tileTimer`, `esriLayer`, `locationMap`,
+ * `esriCredits`, `$`, `L`, and the `#basemap` / `#mapStatus` DOM elements.
+ *
+ * @returns {void}
+ */
 function setBasemap() {
   clearTimeout(tileTimer);
   if (esriLayer) {
@@ -35,6 +65,11 @@ function setBasemap() {
     },
   );
   esriLayer = layer;
+  /**
+   * Fallback handler for when the Esri basemap is unavailable. Sets the
+   * basemap selector to "offline", applies it via setBasemap(), and updates
+   * the map status text. Does nothing if the current layer is not esriLayer.
+   */
   const fallback = () => {
     if (esriLayer !== layer) return;
     $("basemap").value = "offline";
@@ -62,6 +97,35 @@ function setBasemap() {
     if (!loaded) fallback();
   }, 12000);
 }
+/**
+ * Initializes the Leaflet map on the first call and renders heritage object markers
+ * with tooltips, popups, and legend text based on the selected IIP display mode.
+ *
+ * On the first call creates the map (div "mapCanvas", centered on [60.02, 30.29],
+ * zoom 10, scroll-wheel zoom disabled), adds a metric scale control and a custom
+ * "Север" (north) arrow control, creates a marker layer group, and wires up the
+ * "fitMap" button and "basemap" selector (then fits and sets the basemap).
+ *
+ * On every call clears the marker layer and adds one div-icon marker for each
+ * catalog object that has a point with finite coordinates. The marker color and
+ * tooltip value come from the row in `current.rows` matching the object's
+ * `kgiop_id` and the current `mapMode`: grey when the object has no row (excluded
+ * or not selected), terracotta for negative values in "delta" mode, and green
+ * otherwise. Each marker gets a permanent tooltip with the КГИОП number and
+ * formatted value and a popup with the escaped name, address, IIP label
+ * ("Изменение ИИП" / "Базовый ИИП" / "ИИП сценария"), the formatted value, and
+ * either "Полный набор показателей" or the exclusion reason. Clicking a marker
+ * selects the object in the "object" element and redraws its card.
+ *
+ * Finally updates the "mapLegend" element with the mode-specific value meaning
+ * and lists the КГИОП ids of objects without coordinates (or "нет").
+ *
+ * Relies on module state: `locationMap`, `objectMarkers`, `catalog`,
+ * `current` (`rows`, `excluded`), and helpers `fitObjects`, `setBasemap`,
+ * `fmt`, `esc`, `drawCard`.
+ *
+ * @returns {void}
+ */
 function drawMap() {
   if (!locationMap) {
     locationMap = L.map("mapCanvas", { scrollWheelZoom: false }).setView(

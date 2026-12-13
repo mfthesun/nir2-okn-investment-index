@@ -72,12 +72,60 @@ INN_PATTERN = re.compile(r"\b\d{12}\b")  # ИНН физического лиц�
 
 
 def pseudonym(value: str, salt: str) -> str:
+    """
+    Generates a deterministic pseudonym using a salted SHA-256 hash.
+
+        The same value and salt always produce the same pseudonym, which makes the
+        anonymization stable across runs: a record can be re-identified by its
+        pseudonym without storing or revealing the original value.
+
+        Args:
+            value: The value to pseudonymize.
+            salt: The salt prepended to the value before hashing.
+
+        Returns:
+            str: A string consisting of a Russian-language label for an individual
+            followed by the first eight hexadecimal characters of the SHA-256
+            digest of the salt and the value, encoded in UTF-8.
+    """
     digest = hashlib.sha256((salt + value).encode("utf-8")).hexdigest()[:8]
     return f"физическое лицо {digest}"
 
 
 def _replace_fio(text: str, pattern, salt: str) -> str:
+    """
+    Replace full names in text with pseudonyms.
+
+          Every match of the pattern in the text is passed to a replacement
+          callback: a match whose full text ends with any value in GEO_INITIALS
+          is returned unchanged (such matches are not treated as names to
+          anonymize), while all other matches are replaced with a deterministic
+          pseudonym generated from the matched text and the given salt. The same
+          salt therefore always produces the same pseudonym for the same name.
+
+          Args:
+              text: Text in which full names are matched and replaced.
+              pattern: Regular expression pattern used to find full names; its
+                  ``sub`` method is applied to the text with the replacement
+                  callback.
+              salt: Salt used to generate deterministic pseudonyms.
+
+          Returns:
+              str: The text with matched full names replaced by pseudonyms, except
+                  for matches ending with a geographic initial.
+    """
     def repl(match):
+        """
+        Replacement function for a regular expression substitution callback that anonymizes matched text.
+
+            Text ending with a configured geographical initial (an abbreviation for a place name, such as a city or region) is kept unchanged so that the anonymization does not corrupt location names that must remain intact. All other matched text is replaced with a deterministic pseudonym, making the anonymization stable across runs: the same value always maps to the same pseudonym, so a record can be re-identified by its pseudonym without revealing the original value.
+
+            Args:
+                match: Regular expression match object whose full matched text is evaluated.
+
+            Returns:
+                str: The original matched text or its pseudonym.
+        """
         found = match.group()
         if any(found.endswith(g) for g in GEO_INITIALS):
             return found
@@ -86,11 +134,40 @@ def _replace_fio(text: str, pattern, salt: str) -> str:
 
 
 def anonymize_cell(value, salt: str, short_forms: bool = True) -> tuple:
-    """Возвращает (новое значение, было ли изменение).
+    """
+    Возвращает (новое значение, было ли изменение).
 
-    short_forms=False отключает поиск сокращенных форм ФИО. Используется
-    в сплошном проходе, где заголовок колонки неизвестен и сокращенная
-    форма может оказаться частью наименования объекта.
+          Анонимизирует содержимое ячейки: удаляет ИНН физических лиц и заменяет
+          ФИО на детерминированные псевдонимы, стабильные для пары значение+соль.
+          Очистка производится на строковой копии исходного значения; само
+          значение не изменяется, а результат возвращается как новая строка.
+
+          Обработка состоит из нескольких этапов. Сначала из текста удаляется ИНН
+          физического лица (двенадцатизначный номер). Затем текст проходит поиск
+          полных форм ФИО, который выполняется всегда. Поиск сокращенных форм ФИО
+          управляется параметром short_forms и отключен (short_forms=False) в
+          сплошном проходе, где заголовок колонки неизвестен: без контекста
+          сокращенная форма может оказаться частью наименования объекта, и
+          подменять ее небезопасно.
+
+          Если ни один из этапов не изменил текст, выполняется дополнительная
+          проверка для значений в одну строку без отчества и без маркеров
+          организационно-правовой формы (ООО, ИП и т. п.): такие значения с высокой
+          вероятностью являются ФИО в сокращенной записи, и каждая часть
+          (разделитель — точка с запятой, запятая или перенос строки) заменяется
+          своим псевдонимом. Проверка не выполняется при short_forms=False.
+
+          Args:
+              value: Значение ячейки; приводится к строке и нормализуется.
+                  Пустые значения (включая None) возвращаются без изменений.
+              salt: Соль для генерации псевдонимов; одна и та же соль дает один
+                  и тот же псевдоним для одного и того же значения.
+              short_forms: Искать сокращенные формы ФИО (по умолчанию True).
+
+          Returns:
+              Кортеж из нового значения ячейки и признака того, была ли произведена
+              замена: (новое значение, True), если текст был анонимизирован, иначе
+              (исходное значение, False).
     """
     text = _clean(value)
     if not text:
@@ -125,6 +202,36 @@ def anonymize_cell(value, salt: str, short_forms: bool = True) -> tuple:
 
 
 def anonymize(source: Path, target: Path, salt: str = "nir2") -> dict:
+    """
+    Anonymizes personal data in an Excel workbook and saves the result.
+
+          Headers in the first row of each worksheet are normalized to identify
+          sensitive and protected columns. Sensitive columns are processed first
+          with shortened name forms enabled. Columns matching protected hints are
+          excluded from the residual pass unless they were classified as sensitive,
+          ensuring that personal-data columns containing generic protected terms
+          are still anonymized.
+
+          A residual pass scans the remaining cells in all other columns with
+          shortened name forms disabled. This catches personal data shifted out of
+          its expected columns in exported rows while reducing false positives on
+          object names. The modified workbook is saved after all worksheets have
+          been processed.
+
+          Args:
+              source: Path to the input Excel workbook.
+              target: Path where the anonymized workbook is saved.
+              salt: Salt used to generate anonymization pseudonyms. Defaults to
+                  nir2.
+
+          Returns:
+              dict: A report with the keys ``sheets`` and ``cells_changed``. Each
+              entry in ``sheets`` contains the normalized ``columns_processed``
+              and ``columns_protected`` header lists, the targeted-pass change
+              count under ``cells_changed``, and the residual-pass change count
+              under ``residual_pass``. The top-level ``cells_changed`` is the total
+              number of changed cells across both passes and all worksheets.
+    """
     workbook = openpyxl.load_workbook(source)
     report = {"sheets": {}, "cells_changed": 0}
 

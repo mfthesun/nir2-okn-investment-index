@@ -43,6 +43,18 @@ with sync_playwright() as pw:
     start = time.monotonic()
 
     def step(name, seconds):
+        """
+        Logs the elapsed time since start, rounded to the nearest second, followed
+                  by a step label, then waits for the specified duration.
+
+                  Elapsed time is measured with time.monotonic(). Output is flushed
+                  immediately so the progress message is visible before waiting. The wait
+                  is performed by p.wait_for_timeout(), with seconds converted to milliseconds.
+
+                  Args:
+                      name: Label identifying the step, printed alongside the elapsed time.
+                      seconds: Duration of the wait, in seconds.
+        """
         print(round(time.monotonic() - start), name, flush=True)
         p.wait_for_timeout(seconds * 1000)
 

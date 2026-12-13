@@ -1,0 +1,16 @@
+{
+  "@context": "https://w3id.org/codemeta/3.0",
+  "@type": "SoftwareSourceCode",
+  "name": "nir2-okn-investment-index",
+  "description": null,
+  "codeRepository": "https://github.com/mfthesun/nir2-okn-investment-index.git",
+  "license": "https://spdx.org/licenses/MIT",
+  "programmingLanguage": [
+    "JavaScript",
+    "Python",
+    "CSS",
+    "HTML"
+  ],
+  "dateCreated": "2026-11-03T23:16:14Z",
+  "dateModified": "2026-11-03T23:16:14Z"
+}

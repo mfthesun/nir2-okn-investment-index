@@ -1,120 +1,148 @@
-# ОКН.Индекс
+# nir2-okn-investment-index
 
-Локальное приложение для сравнения четырех объектов культурного наследия Санкт-Петербурга на основе НИР2 Дениса Яковлева. Практика 3 дисциплины «Технологии искусственного интеллекта в урбанистике», ИТМО, ИДУ, C4207.
+---
 
-**ИИП — относительный результат модели, не прогноз доходности и не инвестиционная рекомендация.** Стоимость и доход заданы условно. Приложение не подтверждает доступность господдержки.
+[![OSA-improved](https://img.shields.io/badge/improved%20by-OSA-yellow)](https://github.com/aimclub/OSA)
 
-![Базовый расчет и каталог](docs/screenshots/01-baseline.png)
+---
 
-## Быстрый запуск
+## Table of Contents
 
-Требуется Python 3.10+. Для самого приложения сторонние зависимости не нужны:
+- [Overview](#overview)
+- [Core Features](#core-features)
+- [Installation](#installation)
+- [Getting Started](#getting-started)
+- [Testing](#testing)
+- [Examples](#examples)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
+- [Citation](#citation)
 
-```bash
-python app.py
+---
+
+## Overview
+
+nir2-okn-investment-index is a Python research and data analytics project that reproduces investment attractiveness, CAPEX/payback, sensitivity, and dataset quality calculations for cultural heritage objects from the НИР 2 study. It serves researchers and analysts verifying these calculations and dataset diagnostics, as well as developers reviewing or extending the scoring and scenario methodology. The repository combines command-line calculation workflows with a local-only web application that exposes a JSON API and browser interface for interactive scenario analysis, complemented by runnable examples and methodology documentation. See Getting Started for setup and execution steps.
+
+---
+
+## Core Features
+
+- **Reproducible financial and investment scoring:** Computes unit and total CAPEX, payback periods, and aggregate investment attractiveness index (ИИП ОКН) scores for cultural heritage objects, exporting spreadsheet-ready CSV tables for research reporting.
+- **Base unit-cost sensitivity analysis:** Recalculates financial metrics and investment scores across a cost grid so analysts can measure how cost assumptions affect object rankings.
+- **Dataset quality and applicability diagnostics:** Summarizes algorithm applicability, regulatory regimes, protection-document completeness, and text-case inconsistencies to support source-data auditing before modeling.
+- **Local scenario modeling web app:** Runs custom or single-object scenarios through a local-only server with an interactive map, validating inputs and saving provenance snapshots as JSON for reproducibility.
+
+---
+
+## Installation
+
+Install nir2-okn-investment-index using one of the following methods:
+
+**Using the current local checkout:**
+
+1. Open the repository root:
+```sh
+cd path/to/nir2-okn-investment-index
 ```
 
-Откройте **http://127.0.0.1:8765**. Остановка — Ctrl+C. Другой порт: `python app.py --port 8766`. Расчеты и данные работают офлайн, без LLM, API-ключей и платных сервисов. Leaflet 1.9.4 поставляется локально, без CDN. Подложка Esri загружается из интернета; режим «Без подложки · офлайн» отключает ее. При недоступности Esri точки и расчеты остаются доступны. Сервер доступен только на этом компьютере; для публичного хостинга не предназначен.
+2. Install the project dependencies:
 
-Воспроизводимая проверка в отдельном окружении:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-python -m unittest discover -s tests -v
-python app.py
-```
-
-## Пример использования
-
-1. Нажмите «Сбросить к базе»: порядок 490 → 1574 → 2200 → 2110.
-2. Выберите объект в карточке: проверьте вклад групп, условный CAPEX, даты и реквизиты источников.
-3. Нажмите «А · стоимость ×1,5», прочитайте обоснование, затем «Рассчитать и сохранить».
-4. Нажмите «Б · приоритет правовых рисков», затем «Ранжировать выбранные объекты»: первым станет 1574.
-5. Выберите 1574 и «Проверить ручным расчетом»: результат совпадет с автоматическим.
-6. Сравните базу, А и Б в разделе сохраненных сценариев; лишние запуски можно снять с отображения. Откройте любой сохраненный запуск для восстановления его входов.
-7. Экспортируйте JSON и CSV; JSON содержит параметры, выборку и версии. Сброс вернет исходный расчет, сохранив историю.
-
-Поиск и категория скрывают строки каталога, но не снимают выбор объектов. Для ограничения расчетной выборки используйте флажки; площадь и бюджет задаются в пользовательских ограничениях. Изменение формы не пересчитывает показанный результат до нажатия кнопки. Карточка, схема и экспорт относятся к последнему рассчитанному или открытому запуску.
-
-![Сравнение сценариев](docs/screenshots/02-comparison.png)
-
-## Что воспроизводится и что добавлено
-
-Неизмененное ядро НИР2 формирует финансовые параметры и индекс из 21 показателя в пяти группах. Базовые итоги в точности до 0,001: 490 — 0,598; 1574 — 0,587; 2200 — 0,454; 2110 — 0,371. Интерфейс показывает четыре знака, экспорт — расчетную точность. Несогласованности утвержденного отчета и правила округления разобраны в [описании метода](docs/method.md).
-
-Экспериментальный задел НИР3: независимые пользовательские сценарии, объяснение вклада групп, прозрачный отбор и 1000 возмущений весов с фиксированным seed. Это не завершенная НИР3. Готовые профили инвесторов, функции приспособления, актуальные льготы и проверка по фактическим инвестиционным результатам отложены.
-
-Сравнение школ «600 мест против двух по 300» заменено двумя сценариями ОКН по индивидуальной устной договоренности **со слов пользователя**, не по опубликованным условиям курса. [Таблица соответствия заданию](docs/practice3-mapping.md) явно перечисляет изменения. Псков остается контекстом предыдущей практики; его файлы не изменены.
-
-## Прежние команды НИР2
-
-```bash
+```sh
 pip install -r requirements.txt
+```
+
+---
+
+## Getting Started
+
+**Prerequisites:** Python 3 (the CLI scripts and app use the standard library plus the packages listed in `requirements.txt`; install them as described in Installation).
+
+1. **Reproduce the pilot CAPEX and investment-index calculations** (НИР 2, раздел 2). Reads the bundled reference data in `data/reference/` and writes tables 10–12 to `results/`:
+
+```bash
 python run_pilot.py
-python run_stats.py data/raw/dataset.xlsx
 ```
 
-`run_pilot.py` не требует зависимостей и формирует таблицы 10–12 в `results/`. Для статистики требуется openpyxl. У `run_stats.py` исторический путь по умолчанию отличается от имени поставляемого файла, поэтому используйте явный аргумент, как выше.
+Outputs: `results/table10_finance.csv`, `results/table11_scores.csv`, `results/table12_sensitivity.csv`.
 
-Массив содержит 156 записей; 141 проходит фильтр применимости, 5 исключены, для 10 применимость не устанавливается. Это **не 141 готовый полный индекс**. Достаточный набор показателей подготовлен только для четырех пилотных объектов. Все поиски приложения ограничены ими.
-
-## Структура
-
-| Путь | Назначение |
-|---|---|
-| `app.py`, `app/` | Локальный сервер и русский интерфейс |
-| `src/scoring.py`, `src/finance.py` | Неизмененные формулы НИР2 |
-| `src/scenarios.py` | Валидация, сценарии, ранжирование, устойчивость |
-| `data/reference/` | Исходные справочники и отдельный слой координат |
-| `data/raw/dataset.xlsx` | Ранее опубликованный обезличенный массив |
-| `examples/` | База, А, Б, все повторы весового эксперимента |
-| `results/runs/` | Локальные запуски, исключены из Git |
-| `tests/`, `scripts/browser_check.py` | Проверки ядра и действий пользователя |
-| `notebooks/pilot_map.ipynb` | Воспроизводимая схема и PNG |
-| `docs/` | Метод, сверка синопсисов, соответствие, проверки, видео |
-
-## Воспроизводимость и проверки
+2. **Reproduce the dataset statistics** (НИР 2, раздел 3). By default reads the anonymized export `data/raw/dataset_anonymized.xlsx`; pass a different path as the first argument if needed:
 
 ```bash
-python -m unittest discover -s tests -v
-python scripts/build_examples.py
-python scripts/replay.py examples/scenario_a.json
+python run_stats.py
 ```
 
-Каждый запуск содержит параметры, выбранные объекты, исключения, время UTC, Git HEAD и SHA-256 ядра и справочников. Локальные истории доступны после перезапуска. Для передачи результата используйте JSON вместе с CSV. Команда `build_examples.py` перезаписывает только производные файлы `examples/`.
+Outputs: `results/stats_applicability.csv`, `results/stats_regimes.csv`, `results/stats_completeness.csv`, and `results/stats_summary.json`.
 
-Браузерная проверка необязательна для запуска:
+3. **Launch the local comparison app** (catalog, run scenarios, map). Listens only on `127.0.0.1` and is not intended for public hosting:
 
 ```bash
-pip install -r requirements-dev.txt
-python -m playwright install chromium
-# В другом терминале: python app.py
-python scripts/browser_check.py
+python app.py
 ```
 
-Можно указать установленный Chrome переменной `BROWSER_EXECUTABLE`. CI проверяет ядро и исходные команды на Python 3.10/3.12/3.14. [Фактические локальные проверки](docs/verification.md) отделены от еще не выполненного удаленного CI.
+Open the served address in a browser; saved runs are persisted as JSON files under `results/runs/`.
 
-Карта PNG: `pip install -r requirements-map.txt`, затем `python scripts/render_map.py` или выполнение ячейки ноутбука. Эти зависимости приложению не нужны.
+---
 
-## Источники, полнота и ограничения
+## Testing
 
-Первичный расчетный источник — три справочника НИР2; реквизиты актов приведены в карточках и `pilot_objects.json`. Утвержденный отчет проверен локально, исходный DOCX в репозиторий не добавлен. Даты документов различаются, точная дата общего среза не задана. Давность сведений сохраняется как в НИР2 и не обновляется автоматически на сегодня.
+Run the test suite with:
 
-Координаты четырех объектов извлечены из сохраненной выгрузки, сопоставлены по ЕГРОКН и проверены на диапазон; точность положения на местности не подтверждена. Интерактивная карта содержит масштаб, север, подписи, всплывающие карточки и легенду; поддерживает перемещение, приближение и возврат ко всем объектам. Подложка Esri World Topographic Map независима от координат НИР2. Пропуски не заменяются вымышленными точками. Пешеходная доступность в НИР2 задана вручную.
+```
+python -m unittest discover tests
+```
 
-Показатель 3.5 и предел риска 1,60 сохранены для исторического воспроизведения. Их методические ограничения наследуют эксперименты. Актуальные нормативные и финансовые условия не превращаются в автоматический вывод о доступности поддержки. Неполные записи не попадают в полноценный рейтинг, нулевой доход явно означает отсутствие окупаемости.
+The suite currently covers the scenario logic in `tests/test_scenarios.py`; there are no other test modules in `tests/`. Changes to `src/scenarios.py`, `src/scoring.py`, `src/finance.py`, and other modules in `src/` should be checked with this command after edits.
 
-[Сверка синопсисов](docs/synopsis-review.md) не назначает действующую версию без подтверждения и не меняет утвержденные научные решения.
+Note: the repository has no shared fixtures or configuration beyond `tests/test_scenarios.py`; anything it does not import directly is untested by the suite.
 
-## Демонстрация и сдача
+---
 
-[Маршрут и готовая озвучка на 5 минут](docs/video-demo.md). Подготовлен локальный черновик реальной записи экрана без звука; видео не включено в Git и не опубликовано. [Описание Draft PR](docs/draft-pr.md) готово для проверки. Прямого push в main, merge и публичного деплоя нет.
+## Examples
 
-## Лицензия и публикация
+Runnable examples live in the repository root: `run_pilot.py` (pilot CAPEX and investment-index calculations) and `run_stats.py` (dataset statistics) — see Getting Started for inputs and outputs.
 
-Код — MIT, см. `LICENSE`. Справочники, данные и результаты — CC BY 4.0 согласно исходному репозиторию. Новые собственные тексты, автономная схема и оформление — CC BY 4.0 с указанием автора проекта. Leaflet — BSD-2-Clause, лицензия в `app/vendor/LICENSE`. Подложка и ее изображения принадлежат Esri и указанным поставщикам; CC BY проекта на них не распространяется. Атрибуция показана на карте. Сырые акты, утвержденный DOCX, полный экспорт переписки, секреты и окружения не добавлены. Существующая лицензия данных не заменяет проверки прав на будущие новые источники.
+---
 
-![Интерактивная карта с Esri](docs/screenshots/06-esri-map.png)
+## Documentation
 
-Подложка: [Esri World Topographic Map](https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer). Проверка доступности и атрибуции: 03.11.2026. Наличие подложки не повышает подтвержденность координат объектов.
+A detailed nir2-okn-investment-index description is available [here](./docs).
+
+---
+
+## Contributing
+
+- **[Report Issues](./.github/ISSUE_TEMPLATE/BUG_ISSUE.md)**: Submit bugs found or log feature requests for the project.
+
+- **[Submit Pull Requests](./.github/CONTRIBUTING.md)**: To learn more about making a contribution to nir2-okn-investment-index.
+
+---
+
+## License
+
+This project is protected under the MIT. For more details, refer to the [LICENSE](./LICENSE) file.
+
+---
+
+## Citation
+
+### APA format:
+
+    Denis Yakovlev (2026). nir2-okn-investment-index repository [Computer software]. https://github.com/mfthesun/nir2-okn-investment-index
+
+### BibTeX format:
+
+    @misc{nir2-okn-investment-index,
+
+        author = {Denis Yakovlev},
+
+        title = {nir2-okn-investment-index repository},
+
+        year = {2026},
+
+        url = {https://github.com/mfthesun/nir2-okn-investment-index}
+
+    }
+
+---

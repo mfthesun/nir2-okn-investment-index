@@ -42,6 +42,26 @@ ALWAYS_KEEP = [
 
 
 def column_stats(worksheet) -> tuple:
+    """
+    Extracts cleaned column headers, non-empty data rows, and column fill statistics from a worksheet.
+
+        Row 1 is treated as the header. Rows are read starting from row 2 so that
+        per-column fill counts can be compared against the header titles.
+
+        Args:
+            worksheet: The worksheet to read the header row and data rows from.
+
+        Returns:
+            tuple: A tuple of (header, rows, filled).
+                header is the list of cleaned column titles with newlines replaced
+                by spaces; an empty title marks a column excluded from the fill
+                statistics.
+                rows contains the data rows starting from row 2 that have at least
+                one non-empty value, as tuples of raw cell values.
+                filled contains (index, title, count) tuples only for columns with
+                non-empty titles, where count is the number of rows in which that
+                column's cell is non-empty.
+    """
     header = [
         _clean(c.value).replace("\n", " ") if c.value else ""
         for c in worksheet[1]
@@ -61,6 +81,21 @@ def column_stats(worksheet) -> tuple:
 
 
 def prepare(source: Path, target: Path, report_path: Path) -> dict:
+    """
+    Prepares a cleaned workbook copy and a report of fully empty fields.
+
+            Reads the workbook at the given source path, keeps only sheets listed in KEEP_SHEETS, drops columns that are completely empty (unless their title matches one of ALWAYS_KEEP), and writes the remaining header row and data rows to a new workbook saved at the given target path. Additionally, writes a semicolon-delimited CSV report listing each empty field with its sheet name.
+
+            Sheets not listed in KEEP_SHEETS are skipped entirely and recorded in the summary. Empty columns whose title contains any of the ALWAYS_KEEP substrings are kept even when no cell is filled, so structurally important fields are never lost. The saved workbook is rewritten sheet by sheet, keeping only the retained columns; rows are copied as raw values, with missing trailing cells padded as None. The CSV report is written with UTF-8 BOM (utf-8-sig) so spreadsheet applications open Cyrillic headers ("Лист" and "Поле, не заполненное ни по одному объекту") correctly.
+
+            Args:
+                source: Path of the input workbook to read.
+                target: Path where the cleaned workbook will be saved.
+                report_path: Path where the CSV report of empty fields will be written.
+
+            Returns:
+                A dictionary summarizing the operation. Contains a "sheets" mapping of kept sheet names to per-sheet row and column statistics ("rows", "columns_total", "columns_kept", "columns_empty"), an "empty_fields" list of entries with "sheet" and "field" keys for each dropped empty column, and an optional "dropped_sheets" list naming the sheets that were skipped. The "dropped_sheets" key appears only when at least one sheet was skipped.
+    """
     source_book = openpyxl.load_workbook(source, data_only=True)
     target_book = openpyxl.Workbook()
     target_book.remove(target_book.active)

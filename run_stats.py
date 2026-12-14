@@ -27,6 +27,16 @@ DEFAULT_SOURCE = ROOT / "data" / "raw" / "dataset_anonymized.xlsx"
 
 
 def write_csv(name: str, header: list, rows: list) -> None:
+    """
+    Writes the given header and rows to a CSV file inside the RESULTS directory.
+
+      Creates the RESULTS directory if it does not already exist, then writes a CSV file with the specified name using UTF-8 with BOM encoding and semicolon as the delimiter. UTF-8 with BOM (utf-8-sig) makes the file open correctly in spreadsheet programs like Excel, which otherwise misdetect UTF-8 encoding, and the semicolon delimiter matches the regional CSV format expected by such tools. The header row is written first, followed by all data rows.
+
+      Args:
+          name: File name of the CSV file to write inside the RESULTS directory.
+          header: Row of column names written as the first line of the CSV file.
+          rows: Collection of data rows written after the header.
+    """
     RESULTS.mkdir(exist_ok=True)
     with open(RESULTS / name, "w", encoding="utf-8-sig", newline="") as fh:
         writer = csv.writer(fh, delimiter=";")
@@ -35,6 +45,13 @@ def write_csv(name: str, header: list, rows: list) -> None:
 
 
 def main() -> None:
+    """
+    Builds a statistical summary report for an exported object dataset to support data-quality and algorithm-applicability review.
+
+            Reads the de-identified export file (path from the first command-line argument, or DEFAULT_SOURCE if none is given) and exits with an error message pointing to data/raw/ when the file does not exist. Computes and records: total record count; algorithm applicability grouped by status and by flag; counts per regulatory regime; numeric summary statistics for area; frequency-ordered value distributions for the structural fields (category, kind, purpose, ownership); completeness of the protection documents protection_subject, obligation, boundaries, and condition_act_date; and values differing only by letter case for material and ownership, which flag normalization defects in the source data.
+
+            Writes three CSV files to the RESULTS directory (stats_applicability.csv, stats_regimes.csv, stats_completeness.csv) with counts and percentage shares rounded to one decimal place, and saves the full report—including the structural distributions and case inconsistencies that have no separate CSV—as stats_summary.json. Prints the summary statistics to the console in Russian, including record count, applicability statuses and triggered flag counts, regime counts, area distribution, document completeness, and case inconsistencies.
+    """
     source = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_SOURCE
     if not source.exists():
         raise SystemExit(

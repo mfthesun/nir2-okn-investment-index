@@ -26,6 +26,19 @@ RESULTS = ROOT / "results"
 
 
 def write_csv(name: str, header: list, rows: list) -> None:
+    """
+    Writes a CSV file with a header and data rows to the results directory.
+
+      Creates the results directory if it does not exist, then writes the
+      specified file using UTF-8 with BOM encoding (so spreadsheet applications
+      recognize the encoding correctly) and semicolon delimiters. Writes the
+      header row first, followed by all data rows.
+
+      Args:
+          name: The filename of the CSV file to write inside the results directory.
+          header: A list of column names or values for the header row.
+          rows: A list of rows, where each row is an iterable of values, to write after the header.
+    """
     RESULTS.mkdir(exist_ok=True)
     with open(RESULTS / name, "w", encoding="utf-8-sig", newline="") as fh:
         writer = csv.writer(fh, delimiter=";")
@@ -34,6 +47,13 @@ def write_csv(name: str, header: list, rows: list) -> None:
 
 
 def main() -> None:
+    """
+    Runs the pilot financial and scoring analysis and writes the result tables.
+
+      Loads the reference objects, scoring criteria, and financial coefficients, then computes unit CAPEX, total CAPEX, the cadastral-value-to-CAPEX ratio, and payback period at the default base unit cost. These financial results supply indicators 3.1, 3.2, and 3.4 for calculating group scores and aggregate IIP OKN scores. Recomputes the financial results and IIP OKN scores across the base unit cost sensitivity grid to show how cost assumptions affect object assessments.
+
+      Writes table10_finance.csv, table11_scores.csv, and table12_sensitivity.csv to the results directory. Prints the default-cost financial metrics, objects ranked by descending IIP OKN score with group scores, the sensitivity results for each cost in the grid, and the output directory path to standard output.
+    """
     with open(ROOT / "data" / "reference" / "pilot_objects.json",
               encoding="utf-8") as fh:
         objects = json.load(fh)["objects"]
